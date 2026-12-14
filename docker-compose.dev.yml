@@ -12,9 +12,19 @@ services:
     environment:
       - NODE_ENV=development
       - TODO_MONGO_URI=mongodb://mongodb:27017/todoapp
+      - JWT_SECRET=${JWT_SECRET:-dev-only-secret-change-me-please-32-chars}
+      - JWT_EXPIRES_IN=1h
+      - BCRYPT_ROUNDS=10
     depends_on:
-      - mongodb
-    restart: always
+      mongodb:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/api/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    restart: unless-stopped
 
   todo-frontend:
     build:
@@ -27,8 +37,10 @@ services:
       - /usr/app/node_modules
     environment:
       - NODE_ENV=development
-      - CHOKIDAR_USEPOLLING=true
-    restart: always
+      - VITE_API_PROXY=http://todo-api:80
+    depends_on:
+      - todo-api
+    restart: unless-stopped
 
   mongodb:
     # Pinned so `docker compose up` does not silently move to a new major.
@@ -38,7 +50,20 @@ services:
       - "27017:27017"
     volumes:
       - mongodb_data:/data/db
-    restart: always
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "mongosh",
+          "--quiet",
+          "--eval",
+          "db.adminCommand('ping').ok",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    restart: unless-stopped
 
 volumes:
   mongodb_data:

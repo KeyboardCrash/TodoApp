@@ -1,17 +1,17 @@
-# TodoApp/todo-frontend/Dockerfile.multistage
+# syntax=docker/dockerfile:1
 
-# Base stage for dependencies
+# Install dependencies
 FROM --platform=$BUILDPLATFORM node:24.22.3-alpine AS dependencies
 WORKDIR /usr/app
-COPY package*.json ./
-RUN npm ci
+COPY package*.json .npmrc ./
+RUN npm ci --prefer-offline --no-audit --no-fund
 
-# Build stage
+# Build the static bundle
 FROM --platform=$BUILDPLATFORM dependencies AS build
 COPY . .
 RUN npm run build
 
-# Production: Nginx Static Server
+# Production: nginx static server
 FROM nginx:1.30.7-alpine AS final
 
 COPY --from=build /usr/app/build /var/www/todoapp

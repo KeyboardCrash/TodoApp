@@ -1,41 +1,54 @@
-import 'dotenv/config'
-const cors = require('cors');
-const express = require('express');
-const mongoose = require('mongoose');
-const bodyParser = require('body-parser');
-const mongoSanitize = require('express-mongo-sanitize');
+import type { Server } from 'node:http';
 
-const app = express();
-const port = 80;
-const urlencodedParser = bodyParser.urlencoded({ extended: false});
+import { createApp } from './app';
+import { config } from './config/env';
+import { connectToDatabase, disconnectFromDatabase } from './db/connect';
 
-app.use(cors());
-app.use(bodyParser.json(), urlencodedParser);
-app.use(mongoSanitize({
-        onSanitize: ({req, key}) => {
-            console.warn(`This request[${key}] is sanitized`, req);
-        }
-    }),
-);
+async function start(): Promise<void> {
+  await connectToDatabase(config.mongoUri);
 
-const todoRoutes = require('./routes/todo');
-const authRoutes = require('./routes/auth');
+  const app = createApp();
+  const server: Server = app.listen(config.port, () => {
+    console.log(`Todo App API listening on port ${config.port}`);
+  });
 
-app.use('/api', todoRoutes);
-app.use('/api', authRoutes);
+  let shuttingDown = false;
 
+  async function shutdown(signal: string): Promise<void> {
+    if (shuttingDown) {
+      return;
+    }
 
-const dbURI: string = process.env.TODO_MONGO_URI
+    shuttingDown = true;
+    console.log(`Received ${signal}, shutting down gracefully...`);
 
-mongoose.connect(dbURI)
-.then(res => {
-    app.listen(port, () => {
-        console.log(`Todo App server started on port ${port}`)
+    const forceExitTimer = setTimeout(() => {
+      console.error('Graceful shutdown timed out; forcing exit.');
+      process.exit(1);
+    }, 10_000);
+    forceExitTimer.unref();
+
+    server.close(async (error) => {
+      if (error) {
+        console.error('Error while closing the HTTP server:', error);
+      }
+
+      try {
+        await disconnectFromDatabase();
+      } catch (disconnectError) {
+        console.error('Error while disconnecting from MongoDB:', disconnectError);
+      }
+
+      clearTimeout(forceExitTimer);
+      process.exit(error ? 1 : 0);
     });
-})
-.catch(err => {
-    console.log(err)
+  }
+
+  process.on('SIGTERM', () => void shutdown('SIGTERM'));
+  process.on('SIGINT', () => void shutdown('SIGINT'));
+}
+
+start().catch((error) => {
+  console.error('Failed to start Todo App API:', error);
+  process.exit(1);
 });
-// app.listen(port, () => {
-//     console.log(`Todo App DEV SERVER started on port ${port}`)
-// })

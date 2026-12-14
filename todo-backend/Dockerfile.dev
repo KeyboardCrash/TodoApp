@@ -4,13 +4,11 @@ FROM node:24.22.3-alpine
 WORKDIR /usr/app
 
 COPY package*.json ./
-RUN npm ci
+RUN npm ci --prefer-offline --no-audit --no-fund
 
 COPY . .
 
-# backend runs on 80 by default in package.json/server.js based on personal-site config
-# but common practice is to listen on 3001 or similar and proxy.
-# Let's check common port.
+ENV NODE_ENV=development
 EXPOSE 80
 
 CMD ["npm", "run", "dev"]

@@ -1,27 +1,19 @@
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
-import { resolve } from 'path';
+import { resolve } from 'node:path';
 
 export default defineConfig({
-  plugins: [
-    react({
-      babel: {
-        presets: ['@babel/preset-react'],
-      },
-    }),
-  ],
+  plugins: [react()],
   test: {
     globals: true,
     environment: 'jsdom',
-    setupFiles: './src/setupTests.jsx',
+    setupFiles: './src/test/setup.js',
+    css: false,
+    restoreMocks: true,
   },
   resolve: {
     alias: {
-      '@': resolve(__dirname, './src'),
+      '@': resolve(import.meta.dirname, './src'),
     },
-  },
-  esbuild: {
-    loader: 'jsx',
-    include: /\.(js|jsx)$/,
   },
 });

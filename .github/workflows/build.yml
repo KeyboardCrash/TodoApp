@@ -1,14 +1,42 @@
-name: Build and Push TodoApp
+name: Test, Build, and Push TodoApp
 
 on:
   push:
     branches:
       - master
       - main
+  pull_request:
 
 jobs:
+  test:
+    name: Test and build
+    runs-on: self-hosted
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v6
+
+      - name: Install backend dependencies
+        run: npm ci --prefix todo-backend --no-audit --no-fund
+
+      - name: Test backend
+        run: npm test --prefix todo-backend
+
+      - name: Build backend
+        run: npm run build --prefix todo-backend
+
+      - name: Install frontend dependencies
+        run: npm ci --prefix todo-frontend --no-audit --no-fund
+
+      - name: Test frontend
+        run: npm test --prefix todo-frontend
+
+      - name: Build frontend
+        run: npm run build --prefix todo-frontend
+
   build:
-    name: Build and Push Projects
+    name: Build and Push Images
+    needs: test
+    if: github.event_name == 'push'
     runs-on: self-hosted
     steps:
       - name: Checkout Code
