@@ -8,7 +8,12 @@ const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().positive().max(65535).default(80),
   TODO_MONGO_URI: z.string().min(1, 'TODO_MONGO_URI is required'),
-  JWT_SECRET: z.string().min(32, 'JWT_SECRET must be at least 32 characters long'),
+  JWT_SECRET: z
+    .string()
+    .min(
+      32,
+      'JWT_SECRET must be at least 32 characters long; generate one with `openssl rand -hex 32`',
+    ),
   JWT_EXPIRES_IN: z.string().min(1).default('1h'),
   BCRYPT_ROUNDS: z.coerce.number().int().min(4).max(15).default(12),
   CORS_ORIGINS: z.string().optional(),
