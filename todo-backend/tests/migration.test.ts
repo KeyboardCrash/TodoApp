@@ -3,7 +3,11 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { connectToDatabase, disconnectFromDatabase } from '../src/db/connect';
 import { Todo } from '../src/models/Todo';
-import { migrateLegacyTodos } from '../src/services/migration.service';
+import { User } from '../src/models/User';
+import {
+  migrateLegacyTodos,
+  migrateLegacyUsers,
+} from '../src/services/migration.service';
 
 describe('legacy todo migration', () => {
   beforeAll(async () => {
@@ -15,7 +19,7 @@ describe('legacy todo migration', () => {
   });
 
   beforeEach(async () => {
-    await Todo.deleteMany({});
+    await Promise.all([Todo.deleteMany({}), User.deleteMany({})]);
   });
 
   it('converts payload documents to title/completed and removes payload', async () => {
@@ -64,5 +68,23 @@ describe('legacy todo migration', () => {
     expect(todos.map((todo) => todo.title)).toEqual(
       expect.arrayContaining(['Already modern', 'Legacy']),
     );
+  });
+
+  it('backfills missing user timestamps from the ObjectId and is idempotent', async () => {
+    const { insertedId } = await User.collection.insertOne({
+      username: 'legacy-user',
+      password: 'legacy-hash',
+    });
+
+    const firstRun = await migrateLegacyUsers();
+    expect(firstRun).toEqual({ matchedCount: 1, modifiedCount: 1 });
+
+    const user = await User.findById(insertedId).lean().exec();
+    const expected = insertedId.getTimestamp();
+    expect(user?.createdAt).toEqual(expected);
+    expect(user?.updatedAt).toEqual(expected);
+
+    const secondRun = await migrateLegacyUsers();
+    expect(secondRun).toEqual({ matchedCount: 0, modifiedCount: 0 });
   });
 });

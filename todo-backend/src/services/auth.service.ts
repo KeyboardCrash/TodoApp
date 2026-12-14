@@ -1,5 +1,6 @@
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
+import { Types } from 'mongoose';
 
 import { config } from '../config/env';
 import { User, type UserDocument } from '../models/User';
@@ -19,11 +20,25 @@ export interface AuthResult {
   user: PublicUser;
 }
 
+function accountCreatedAt(user: UserDocument & { _id: unknown }): Date {
+  if (user.createdAt instanceof Date && !Number.isNaN(user.createdAt.getTime())) {
+    return user.createdAt;
+  }
+
+  // Users created by TodoApp 1.x predate the `timestamps: true` schema and do
+  // not have a createdAt field. The ObjectId still encodes their creation time.
+  if (user._id instanceof Types.ObjectId) {
+    return user._id.getTimestamp();
+  }
+
+  return new Date();
+}
+
 function toPublicUser(user: UserDocument & { _id: unknown }): PublicUser {
   return {
     id: String(user._id),
     username: user.username,
-    createdAt: user.createdAt.toISOString(),
+    createdAt: accountCreatedAt(user).toISOString(),
   };
 }
 

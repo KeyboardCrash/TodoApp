@@ -1,4 +1,5 @@
 import { Todo } from '../models/Todo';
+import { User } from '../models/User';
 
 export interface MigrationResult {
   matchedCount: number;
@@ -29,6 +30,39 @@ export async function migrateLegacyTodos(): Promise<MigrationResult> {
     },
     { $unset: 'payload' },
   ]);
+
+  return {
+    matchedCount: result.matchedCount,
+    modifiedCount: result.modifiedCount,
+  };
+}
+
+/**
+ * Backfills timestamps on users created by TodoApp 1.x, whose schema did not
+ * enable Mongoose timestamps. Credentials and bcrypt hashes are untouched.
+ * The ObjectId timestamp is a much better approximation than "now".
+ *
+ * Idempotent: users that already have both timestamps are skipped.
+ */
+export async function migrateLegacyUsers(): Promise<MigrationResult> {
+  const result = await User.collection.updateMany(
+    {
+      $or: [
+        { createdAt: { $exists: false } },
+        { createdAt: null },
+        { updatedAt: { $exists: false } },
+        { updatedAt: null },
+      ],
+    },
+    [
+      {
+        $set: {
+          createdAt: { $ifNull: ['$createdAt', { $toDate: '$_id' }] },
+          updatedAt: { $ifNull: ['$updatedAt', { $toDate: '$_id' }] },
+        },
+      },
+    ],
+  );
 
   return {
     matchedCount: result.matchedCount,

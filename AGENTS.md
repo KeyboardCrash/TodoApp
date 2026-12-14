@@ -180,9 +180,11 @@ Error responses use `{ error: { code, message, details? } }`.
 
 ### Upgrading a 1.x database
 
-Version 1.x stored `payload: { todo, checked }`. Run `npm run migrate` from
-`todo-backend` before starting 2.x. The migration is idempotent and leaves user
-password hashes untouched.
+Version 1.x stored `payload: { todo, checked }` and users without timestamps.
+Run `npm run migrate` from `todo-backend` before starting 2.x. The migration is
+idempotent: it converts legacy todos and backfills missing user timestamps from
+their ObjectId, while leaving credentials and password hashes untouched. Login
+also tolerates not-yet-backfilled users during a rolling deploy.
 
 ## Deployment
 

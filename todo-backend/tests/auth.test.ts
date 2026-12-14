@@ -1,3 +1,4 @@
+import bcrypt from 'bcrypt';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
@@ -95,6 +96,33 @@ describe('authentication API', () => {
     expect(response.status).toBe(200);
     expect(response.body.token).toEqual(expect.any(String));
     expect(response.body.user.username).toBe(credentials.username);
+  });
+
+  it('logs in a legacy user that predates timestamps', async () => {
+    const username = 'legacy-user';
+    const password = 'legacy password';
+    const passwordHash = await bcrypt.hash(password, 4);
+
+    const { insertedId } = await User.collection.insertOne({
+      username,
+      password: passwordHash,
+    });
+
+    const response = await request(app)
+      .post('/api/auth/login')
+      .send({ username, password });
+
+    const expectedCreatedAt = insertedId.getTimestamp().toISOString();
+
+    expect(response.status).toBe(200);
+    expect(response.body.user.createdAt).toBe(expectedCreatedAt);
+
+    const me = await request(app)
+      .get('/api/auth/me')
+      .set('Authorization', `Bearer ${response.body.token}`);
+
+    expect(me.status).toBe(200);
+    expect(me.body.user.createdAt).toBe(expectedCreatedAt);
   });
 
   it('returns the same response for a wrong password and an unknown user', async () => {

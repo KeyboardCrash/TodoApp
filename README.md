@@ -207,9 +207,9 @@ The 2.x schema stores todos as:
 
 ### Migrating data from 1.x
 
-Version 1.x stored todos as `{ userId, payload: { todo, checked } }`. Run the
-idempotent migration once before starting the 2.x API against an existing
-database:
+Version 1.x stored todos as `{ userId, payload: { todo, checked } }` and its
+users predate Mongoose timestamps. Run the idempotent migration once before
+starting the 2.x API against an existing database:
 
 ```bash
 cd todo-backend
@@ -218,16 +218,18 @@ npm run migrate          # from TypeScript sources
 npm run migrate:prod
 ```
 
+The migration converts legacy todo documents and backfills missing `createdAt` /
+`updatedAt` fields on users from their ObjectId. Credentials and bcrypt hashes
+are untouched. Login also tolerates users that have not been backfilled yet, so
+the site remains usable during a rolling deploy.
+
 Run the migration with the same environment variables as the API; configuration
 is validated at startup, so `TODO_MONGO_URI` and `JWT_SECRET` must both be set.
-
-Users do not need migration; the `users` collection keeps the same `username` /
-`password` fields, and existing bcrypt hashes remain valid.
 
 ## Testing
 
 ```bash
-# Backend — 33 API integration and migration tests using an in-memory MongoDB
+# Backend — 36 API integration and migration tests using an in-memory MongoDB
 cd todo-backend
 npm test
 
