@@ -134,7 +134,7 @@ dist
 .DS_Store
 
 # Ignore database files
-db
+/db/
 # Ignore env
 *.env
 
